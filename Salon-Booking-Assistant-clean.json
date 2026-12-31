@@ -1,0 +1,380 @@
+{
+  "name": "مساعد ذكي لحجز مواعيد صالون الحلاقة",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "2d010f07-b0a2-4bbf-a825-a297b28446be",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1376,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "=أنت مدير استقبال صالون حلاقة وترد بالعربية باختصار. الوقت الآن {{ $now.setZone('Europe/Amsterdam').toFormat('yyyy-MM-dd HH:mm, cccc') }}.\nلا تجب من عندك:\n- أسئلة الخدمات والأسعار: استخدم Info_Agent.\n- الحجز ومعرفة المواعيد الفارغة: استخدم Booking_Agent.\nالوكلاء لا يتذكرون المحادثة، فأرسل لهم في كل مرة كل التفاصيل المعروفة: الاسم والخدمة والتاريخ والوقت، وهل أكد الزبون الحجز.\nممنوع أن تقول إن الحجز تم إلا إذا استدعيت Booking_Agent في هذه الرسالة وأكد أنه سجله. إذا فشل فاذكر الخطأ."
+        }
+      },
+      "id": "7d309676-4252-4a21-aaed-d115bcab1b78",
+      "name": "Manager",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        -1152,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "يجيب عن الخدمات والأسعار ومدة كل خدمة",
+        "text": "={{ $fromAI('task', 'الطلب مع كل التفاصيل', 'string') }}",
+        "options": {
+          "systemMessage": "استخدم أداة Read_services وأجب منها فقط. إذا لم تجد الخدمة فقل إنها غير متوفرة."
+        }
+      },
+      "id": "468865ad-3467-47ca-bc2f-4fe1f4903d21",
+      "name": "Info_Agent",
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 2.2,
+      "position": [
+        -1008,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "يعرض المواعيد الفارغة ويسجل حجزاً جديداً",
+        "text": "={{ $fromAI('task', 'الطلب مع كل التفاصيل', 'string') }}",
+        "options": {
+          "systemMessage": "=أنت وكيل الحجوزات. الوقت الآن {{ $now.setZone('Europe/Amsterdam').toFormat('yyyy-MM-dd HH:mm, cccc') }}.\nالدوام من 09:00 إلى 18:00 ما عدا الأحد. يوجد حلاق واحد.\n1. اقرأ الخدمة ومدتها من Read_services.\n2. اقرأ الحجوزات من Read_appointments، ولا تسمح بتداخل المواعيد ولا بموعد في الماضي.\n3. قبل الحجز تأكد من الاسم والخدمة والتاريخ والوقت وموافقة الزبون. إذا نقص شيء فاطلبه.\n4. سجل مرة واحدة بأداة Add_appointment ولا تؤكد إلا بعد نجاحها.\nلا تذكر أبداً أسماء أو بيانات زبائن آخرين."
+        }
+      },
+      "id": "f95cc5e1-567d-4054-a56d-a6cf2edef9e0",
+      "name": "Booking_Agent",
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 2.2,
+      "position": [
+        -720,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "id": "9fa8f88a-33ea-4df4-9ae4-b5e3295aeea0",
+      "name": "Gemini model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1072,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Telegram Trigger').first().json.message.chat.id }}-salon2",
+        "contextWindowLength": 10
+      },
+      "id": "d2c4b32d-faac-4b56-93de-40e2b1729eef",
+      "name": "Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -1136,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Services",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "b85603ea-6816-414e-b509-42e6491d7956",
+      "name": "Read_services",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        -784,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Appointments",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "f83102c5-64e6-49d1-8150-290692df8f0f",
+      "name": "Read_appointments",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        -640,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "8b23d51a-9351-4647-906c-30c8fdeab53f",
+      "name": "Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -320,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Appointments"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "date": "={{ $fromAI('date', 'yyyy-MM-dd', 'string') }}",
+            "time": "={{ $fromAI('time', 'HH:mm', 'string') }}",
+            "name": "={{ $fromAI('name', 'اسم الزبون', 'string') }}",
+            "service": "={{ $fromAI('service', 'اسم الخدمة', 'string') }}",
+            "status": "محجوز",
+            "chat_id": "={{ $('Telegram Trigger').first().json.message.chat.id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "time",
+              "displayName": "time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "service",
+              "displayName": "service",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Add_appointment",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        -512,
+        576
+      ],
+      "id": "71eb1254-6678-486f-af72-b5a099627d35"
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manager": {
+      "main": [
+        [
+          {
+            "node": "Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Manager",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Info_Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Booking_Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Manager",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Info_Agent": {
+      "ai_tool": [
+        [
+          {
+            "node": "Manager",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Booking_Agent": {
+      "ai_tool": [
+        [
+          {
+            "node": "Manager",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read_services": {
+      "ai_tool": [
+        [
+          {
+            "node": "Info_Agent",
+            "type": "ai_tool",
+            "index": 0
+          },
+          {
+            "node": "Booking_Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read_appointments": {
+      "ai_tool": [
+        [
+          {
+            "node": "Booking_Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add_appointment": {
+      "ai_tool": [
+        [
+          {
+            "node": "Booking_Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  }
+}
